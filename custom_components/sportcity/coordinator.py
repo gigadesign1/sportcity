@@ -42,7 +42,10 @@ from .recommend import Pick, recommend
 
 _LOGGER = logging.getLogger(__name__)
 CACHE_FOR = timedelta(minutes=2)
-RECOMMEND_CACHE_FOR = timedelta(minutes=10)  # many clubs and days, so ask less often
+# Recommendations read many clubs and days, so ask less often, and least for later days.
+SOON = 3
+SOON_CACHE_FOR = timedelta(minutes=10)
+LATER_CACHE_FOR = timedelta(minutes=30)
 DAYS = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag")
 MONTHS = (
     "januari", "februari", "maart", "april", "mei", "juni", "juli",
@@ -109,7 +112,7 @@ class SportCityCoordinator(DataUpdateCoordinator[State]):
             return known[1]
         assert self._api
         classes = await self._api.classes(venue_id, day)
-        self._cache = {k: v for k, v in self._cache.items() if now - v[0] < RECOMMEND_CACHE_FOR}
+        self._cache = {k: v for k, v in self._cache.items() if now - v[0] < LATER_CACHE_FOR}
         self._cache[(venue_id, day)] = (now, classes)
         return classes
 
@@ -133,20 +136,21 @@ class SportCityCoordinator(DataUpdateCoordinator[State]):
         return [e for e in found if not e.all_day and not e.free]
 
     async def async_recommend(self) -> list[Pick]:
-        """Classes of all chosen clubs in the coming week that fit the calendar."""
+        """Classes of all chosen clubs in the coming days that fit the calendar."""
         now = dt_util.utcnow()
         today = now.astimezone(TZ).date()
         limit = asyncio.Semaphore(4)
 
-        async def read(venue_id: str, day: date) -> list[GymClass]:
+        async def read(venue_id: str, ahead: int) -> list[GymClass]:
+            max_age = SOON_CACHE_FOR if ahead < SOON else LATER_CACHE_FOR
             async with limit:
-                return await self.async_classes(venue_id, day, RECOMMEND_CACHE_FOR)
+                return await self.async_classes(venue_id, today + timedelta(days=ahead), max_age)
 
         answers = await asyncio.gather(
             *(
-                read(venue_id, today + timedelta(days=i))
+                read(venue_id, ahead)
+                for ahead in range(RECOMMEND_DAYS)
                 for venue_id in self.config_entry.data[CONF_VENUES]
-                for i in range(RECOMMEND_DAYS)
             ),
             return_exceptions=True,
         )

@@ -9,6 +9,7 @@ const DAYS_AHEAD = 12;
 // Pure helpers, separate from the drawing so they can be tested.
 export const dayKey = (d) => new Intl.DateTimeFormat("sv-SE", { timeZone: TZ, dateStyle: "short" }).format(d);
 export const clock = (iso) => new Date(iso).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+export const span = (c) => (c.end ? `${clock(c.start)}–${clock(c.end)}` : clock(c.start));
 export const club = (name) => (name || "").replace(/^(Amsterdam|Rotterdam|Utrecht|Den Haag|Haarlem|Leiden|Groningen|Eindhoven|Breda|Dordrecht|Alkmaar|Amersfoort|Arnhem) (?=\S)/, "");
 const fmt = (d, o) => d.toLocaleDateString("nl-NL", { timeZone: TZ, ...o });
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -35,10 +36,22 @@ export function spotsText(c) {
   return c.spots === 1 ? "Nog 1 plek" : `${c.spots} plekken vrij`;
 }
 
+// "Lijnbaan · May · Zaal 1", or "Lijnbaan (May) of Conradstraat (Rick)".
+export function where(venues) {
+  if (venues.length === 1) return [club(venues[0].name), venues[0].instructor, venues[0].room].filter(Boolean).join(" · ");
+  return venues.map((v) => club(v.name) + (v.instructor ? ` (${v.instructor})` : "")).join(" of ");
+}
+
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
+  return e;
+}
+// The start time, with the end time below it.
+function times(c) {
+  const e = el("div", "t", clock(c.start));
+  if (c.end) e.append(el("span", "", clock(c.end)));
   return e;
 }
 function icon(name) {
@@ -68,6 +81,7 @@ button:focus-visible{outline:2px solid var(--sc);outline-offset:2px}
 .row.b{padding:3px 12px 3px 16px}
 .more{flex:none;min-height:44px;padding:0 6px;font-size:13px;font-weight:600;color:var(--sc)}
 .t{width:44px;flex:none;font-size:15px;font-weight:600}
+.t span{display:block;font-size:13px;font-weight:400;color:var(--secondary-text-color)}
 .x{flex:1;min-width:0}
 .x div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .x .n{font-size:15px;font-weight:600}
@@ -79,6 +93,7 @@ button:focus-visible{outline:2px solid var(--sc);outline-offset:2px}
 .bar{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none}.bar::-webkit-scrollbar{display:none}
 .bar button{flex:none;padding:8px 12px;border-radius:16px;background:rgba(127,127,127,.14);font-size:13px;text-align:center}
 .bar button[aria-pressed=true]{background:var(--sc);color:#1b1b1b;font-weight:600}
+.bar button:disabled{opacity:.35;cursor:default}
 .bar.days button{padding:5px 0;width:46px;border-radius:12px}.bar.days b{display:block;font-size:16px}
 .list{max-height:340px;overflow-y:auto}
 .row.clash{min-height:30px;padding:2px 16px;opacity:.55}
@@ -87,7 +102,7 @@ button:focus-visible{outline:2px solid var(--sc);outline-offset:2px}
 .clash .bell{height:36px;margin-block:-4px;--mdc-icon-size:18px}
 .day{padding:10px 16px 2px;font-size:13px;font-weight:700;color:var(--sc)}
 .star{--mdc-icon-size:14px;color:var(--sc);margin-left:5px;vertical-align:1px}
-.list.fit .row{border-top:0;padding-block:5px}
+.list.fit .row{border-top:0;padding-block:5px}.list.fit .m{white-space:normal}
 .msg{padding:14px 16px 18px;color:var(--secondary-text-color);font-size:14px;line-height:1.4}
 .warn{padding:6px 16px 12px;font-size:12px;color:var(--secondary-text-color)}
 `;
@@ -147,13 +162,13 @@ class SportCityCard extends HTMLElement {
     const line = (cls, left, right) => { const e = el("div", cls); e.append(el("span", "", left), el("span", "", right)); return e; };
     const hero = el("div", off ? "hero off" : "hero");
     hero.append(
-      line("n", first.name, `${dayName(first.start, now, true)} ${clock(first.start)}`),
+      line("n", first.name, `${dayName(first.start, now, true)} ${span(first)}`),
       line("m", [club(first.venue) || "Club nog onbekend", first.room, first.instructor].filter(Boolean).join(" · "), off ? "Geannuleerd" : countdown(first.start, now)),
     );
     out.push(hero);
     for (const b of this._all ? list.slice(1) : list.slice(1, max)) {
       const gone = b.status === "CANCELED", d = new Date(b.start), row = el("div", gone ? "row b off" : "row b"), x = el("div", "x");
-      x.append(el("div", "n", b.name), el("div", "m", `${fmt(d, { weekday: "short", day: "numeric" })} · ${clock(b.start)} · ${club(b.venue) || "Club nog onbekend"}`));
+      x.append(el("div", "n", b.name), el("div", "m", `${fmt(d, { weekday: "short", day: "numeric" })} · ${span(b)} · ${club(b.venue) || "Club nog onbekend"}`));
       row.append(x);
       if (gone) row.append(el("div", "p bad", "Geannuleerd"));
       out.push(row);
@@ -207,12 +222,12 @@ class SportCityCard extends HTMLElement {
       for (const v of this._venues) { const b = chip(v.id === this._venue, () => this._pick({ _venue: v.id })); b.textContent = club(v.name); clubs.append(b); }
       const days = el("div", "bar days");
       for (let i = 0; i <= DAYS_AHEAD; i++) {
-        const d = new Date(+now + i * 864e5), k = dayKey(d), b = chip(k === this._day, () => this._pick({ _day: k }));
+        const d = new Date(+now + i * 864e5), k = dayKey(d), b = this._venue ? chip(k === this._day, () => this._pick({ _day: k })) : chip(false, () => this._jump(k));
+        if (!this._venue) b.disabled = !this._picks?.some((c) => dayKey(new Date(c.start)) === k);
         b.append(el("span", "", i ? fmt(d, { weekday: "short" }) : "nu"), el("b", "", fmt(d, { day: "numeric" })));
         days.append(b);
       }
-      out.push(clubs);
-      if (this._venue) out.push(days);
+      out.push(clubs, days);
     }
     if (this._error) return [...out, el("div", "msg", this._error)];
     if (!this._venue) return [...out, this._forYou(now)];
@@ -224,8 +239,8 @@ class SportCityCard extends HTMLElement {
       const gone = c.status === "CANCELED", full = !gone && (c.status === "FULL" || c.spots === 0);
       const clash = c.clash && !booked.has(c.id);
       const row = el("div", `row${gone ? " off" : ""}${clash ? " clash" : ""}`), x = el("div", "x");
-      x.append(el("div", "n", c.name), el("div", "m", booked.has(c.id) ? "Geboekt" : clash ? `tegelijk met ${c.clash}` : [c.instructor, c.room].filter(Boolean).join(" · ")));
-      row.append(el("div", "t", clock(c.start)), x, el("div", gone || full ? "p bad" : "p", spotsText(c)));
+      x.append(el("div", "n", c.name), el("div", "m", booked.has(c.id) ? "Geboekt" : clash ? `tot ${clock(c.end)}, tijdens ${c.clash}` : [c.instructor, c.room].filter(Boolean).join(" · ")));
+      row.append(clash ? el("div", "t", clock(c.start)) : times(c), x, el("div", gone || full ? "p bad" : "p", spotsText(c)));
       const on = watched.has(c.id);
       if ((full && !booked.has(c.id)) || on) {
         const bell = el("button", "bell");
@@ -239,17 +254,23 @@ class SportCityCard extends HTMLElement {
     }
     return [...out, box];
   }
+  _jump(day) {
+    const box = this.shadowRoot.querySelector(".list.fit"), head = box?.querySelector(`[data-day="${day}"]`);
+    if (head) box.scrollTop += head.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }
   // Classes of all clubs that fit your calendar, grouped by day.
   _forYou(now) {
     if (!this._picks) return el("div", "msg", "Lessen zoeken die in je agenda passen…");
     const picks = this._picks.filter((c) => new Date(c.start) > now);
-    if (!picks.length) return el("div", "msg", "Geen vrije lessen gevonden die deze week in je agenda passen. Kies een club om alles te zien.");
+    if (!picks.length) return el("div", "msg", "Geen vrije lessen gevonden die in je agenda passen. Kies een club om alles te zien.");
     const box = el("div", "list fit");
     let day = null;
     for (const c of picks) {
       if (dayKey(new Date(c.start)) !== day) {
         day = dayKey(new Date(c.start));
-        box.append(el("div", "day", dayName(c.start, now)));
+        const head = el("div", "day", dayName(c.start, now));
+        head.dataset.day = day;
+        box.append(head);
       }
       const row = el("div", "row"), x = el("div", "x"), name = el("div", "n", c.name);
       if (c.done) {
@@ -258,8 +279,8 @@ class SportCityCard extends HTMLElement {
         star.title = `Al ${c.done}× gedaan of geboekt`;
         name.append(star);
       }
-      x.append(name, el("div", "m", c.venues.map(club).join(" of ")));
-      row.append(el("div", "t", clock(c.start)), x, el("div", "p", spotsText(c)));
+      x.append(name, el("div", "m", where(c.venues)));
+      row.append(times(c), x, el("div", "p", spotsText(c)));
       box.append(row);
     }
     return box;

@@ -80,6 +80,7 @@ async def ws_classes(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) 
                 "id": c.id,
                 "name": c.name,
                 "start": c.start.isoformat(),
+                "end": c.end.isoformat(),
                 "status": c.status,
                 "spots": c.spots,
                 "capacity": c.capacity,
@@ -96,7 +97,7 @@ async def ws_classes(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) 
 @websocket_api.websocket_command({vol.Required("type"): "sportcity/recommend"})
 @websocket_api.async_response
 async def ws_recommend(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
-    """Classes in the coming week that fit your calendar."""
+    """Classes in the coming days that fit your calendar."""
     try:
         picks = await _coordinator(hass).async_recommend()
     except (SportCityError, HomeAssistantError) as err:
@@ -108,7 +109,11 @@ async def ws_recommend(hass: HomeAssistant, connection: Any, msg: dict[str, Any]
             {
                 "name": pick.classes[0].name,
                 "start": pick.start.isoformat(),
-                "venues": [c.venue_name for c in pick.classes],
+                "end": pick.classes[0].end.isoformat(),
+                "venues": [
+                    {"name": c.venue_name, "instructor": c.instructor, "room": c.room}
+                    for c in pick.classes
+                ],
                 "spots": max(c.spots or 0 for c in pick.classes),
                 "done": pick.done,
             }

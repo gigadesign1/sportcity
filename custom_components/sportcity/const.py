@@ -15,7 +15,7 @@ CONF_BUSY = "busy_calendars"
 CONF_MARGIN = "margin_minutes"
 DEFAULT_MARGIN = 30
 
-RECOMMEND_DAYS = 7
+RECOMMEND_DAYS = 13  # as many as the widget shows per club
 
 SCAN_INTERVAL = timedelta(minutes=5)
 
