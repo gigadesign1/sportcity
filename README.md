@@ -50,7 +50,11 @@ that once and later bookings follow.
 Add a card of the type `custom:sportcity-card`. It loads by itself.
 
 - **Boekingen** shows your next two classes. **Toon alles** shows the rest.
-- **Lessen** shows the classes per club and day. Tap the bell on a full class to
+- **Lessen** opens with **Voor jou**: classes in the coming week, at any of your
+  clubs, that are not full and fit your calendars. At most four per day: classes
+  you did before (marked with a star) and your usual times come first. By default
+  30 minutes stay free before and after a class; you can change that in the
+  settings. Choose a club to see all its classes per day. Tap the bell on a full class to
   be told when a spot opens. Classes at the same time as an appointment in your
   calendars are shown small and light. All-day events and events marked as free
   don't count. Choose which calendars count in the integration's settings.

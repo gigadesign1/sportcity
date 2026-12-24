@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 from .api import GymClass
+from .recommend import Visit
 
 LESSON = re.compile(r"sc://lesson/([0-9a-fA-F-]{36})")
 PIN = "X-APPLE-STRUCTURED-LOCATION"
@@ -76,6 +77,12 @@ def read(item: Any, in_source: bool) -> tuple[Booking, Place | None] | None:
     )
     known = Place(location, event.get(PIN)) if "sportcity" in location.casefold() else None
     return booking, known
+
+
+def visits(items: list[Any]) -> list[Visit]:
+    """Every class in a calendar, also the past ones, to learn what you like."""
+    found = [r[0] for i in items if (r := read(i, False))]
+    return [Visit(b.lesson_id, b.name, b.start, b.location) for b in found]
 
 
 def split(

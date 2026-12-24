@@ -8,7 +8,8 @@
           "source_calendar": "Agenda waarin de app schrijft",
           "target_calendar": "Agenda waar de reserveringen horen",
           "venues": "Je clubs",
-          "busy_calendars": "Agenda's die meetellen als bezet in de lessenlijst"
+          "busy_calendars": "Agenda's die meetellen als bezet in de lessenlijst",
+          "margin_minutes": "Vrije tijd vóór en na een aanbevolen les"
         }
       },
       "reconfigure": {
@@ -18,7 +19,8 @@
           "source_calendar": "Agenda waarin de app schrijft",
           "target_calendar": "Agenda waar de reserveringen horen",
           "venues": "Je clubs",
-          "busy_calendars": "Agenda's die meetellen als bezet in de lessenlijst"
+          "busy_calendars": "Agenda's die meetellen als bezet in de lessenlijst",
+          "margin_minutes": "Vrije tijd vóór en na een aanbevolen les"
         }
       }
     },

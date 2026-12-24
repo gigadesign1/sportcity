@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -17,26 +18,31 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import TZ, GymClass, SportCityApi, SportCityError
-from .bookings import Action, Booking, Do, Place, place_for, plan, split, with_place
+from .bookings import Action, Booking, Do, Place, place_for, plan, split, visits, with_place
 from .const import (
     BOOKING_ADDED,
     CALENDAR_SYNC,
     CLASS_CANCELED,
     CLASS_MISSING,
     CONF_BUSY,
+    CONF_MARGIN,
     CONF_SOURCE,
     CONF_TARGET,
     CONF_VENUES,
+    DEFAULT_MARGIN,
     DOMAIN,
     EVENT,
     HORIZON,
     MISSES_BEFORE_WARNING,
+    RECOMMEND_DAYS,
     SCAN_INTERVAL,
     SPOT_OPENED,
 )
+from .recommend import Pick, recommend
 
 _LOGGER = logging.getLogger(__name__)
 CACHE_FOR = timedelta(minutes=2)
+RECOMMEND_CACHE_FOR = timedelta(minutes=10)  # many clubs and days, so ask less often
 DAYS = ("maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag")
 MONTHS = (
     "januari", "februari", "maart", "april", "mei", "juni", "juli",
@@ -93,15 +99,17 @@ class SportCityCoordinator(DataUpdateCoordinator[State]):
 
     # --- the schedule ---------------------------------------------------------------
 
-    async def async_classes(self, venue_id: str, day: date) -> list[GymClass]:
-        """The classes of one club on one day, read at most every two minutes."""
+    async def async_classes(
+        self, venue_id: str, day: date, max_age: timedelta = CACHE_FOR
+    ) -> list[GymClass]:
+        """The classes of one club on one day, from memory if read recently."""
         now = dt_util.utcnow()
         known = self._cache.get((venue_id, day))
-        if known and now - known[0] < CACHE_FOR:
+        if known and now - known[0] < max_age:
             return known[1]
         assert self._api
         classes = await self._api.classes(venue_id, day)
-        self._cache = {k: v for k, v in self._cache.items() if now - v[0] < CACHE_FOR}
+        self._cache = {k: v for k, v in self._cache.items() if now - v[0] < RECOMMEND_CACHE_FOR}
         self._cache[(venue_id, day)] = (now, classes)
         return classes
 
@@ -112,21 +120,58 @@ class SportCityCoordinator(DataUpdateCoordinator[State]):
             self.venues = await self._api.venues()
         return self.venues
 
+    async def _busy(self, start: datetime, end: datetime) -> list[Any]:
+        """The appointments that take up time, from the chosen calendars."""
+        hub = self.hass.data.get(CALENDAR_SYNC)
+        if hub is None:
+            raise HomeAssistantError("Calendar Sync is not running")
+        chosen = self.config_entry.data.get(CONF_BUSY)  # not set: all calendars
+        found = []
+        for calendar_id, name in hub.names.items():
+            if chosen is None or name in chosen:
+                found += await hub.async_occurrences(calendar_id, start, end)
+        return [e for e in found if not e.all_day and not e.free]
+
+    async def async_recommend(self) -> list[Pick]:
+        """Classes of all chosen clubs in the coming week that fit the calendar."""
+        now = dt_util.utcnow()
+        today = now.astimezone(TZ).date()
+        limit = asyncio.Semaphore(4)
+
+        async def read(venue_id: str, day: date) -> list[GymClass]:
+            async with limit:
+                return await self.async_classes(venue_id, day, RECOMMEND_CACHE_FOR)
+
+        answers = await asyncio.gather(
+            *(
+                read(venue_id, today + timedelta(days=i))
+                for venue_id in self.config_entry.data[CONF_VENUES]
+                for i in range(RECOMMEND_DAYS)
+            ),
+            return_exceptions=True,
+        )
+        classes: list[GymClass] = []
+        errors = [a for a in answers if isinstance(a, BaseException)]
+        if len(errors) == len(answers) or any(not isinstance(e, SportCityError) for e in errors):
+            raise errors[0]
+        for answer in answers:
+            if not isinstance(answer, BaseException):
+                classes += answer
+        margin = timedelta(minutes=self.config_entry.data.get(CONF_MARGIN, DEFAULT_MARGIN))
+        busy = await self._busy(now, now + timedelta(days=RECOMMEND_DAYS + 1))
+        hub = self.hass.data[CALENDAR_SYNC]
+        ids = [hub.id_of(self.config_entry.data[c]) for c in (CONF_SOURCE, CONF_TARGET)]
+        history = [v for i in ids if i for v in visits(hub.items(i))]
+        return recommend(classes, history, [(e.start, e.end) for e in busy], margin, now)
+
     async def async_clashes(self, classes: list[GymClass]) -> dict[str, str]:
         """Per class id the appointment at the same time, from the chosen calendars.
 
         All-day events, events marked as free and the class's own booking don't count.
         """
-        hub = self.hass.data.get(CALENDAR_SYNC)
-        if hub is None or not classes:
+        if not classes:
             return {}
-        chosen = self.config_entry.data.get(CONF_BUSY)  # not set: all calendars
-        start, end = min(c.start for c in classes), max(c.end for c in classes)
-        busy = []
-        for calendar_id, name in hub.names.items():
-            if chosen is None or name in chosen:
-                busy += await hub.async_occurrences(calendar_id, start, end)
-        busy = [e for e in busy if not e.all_day and not e.free]
+        busy = await self._busy(min(c.start for c in classes), max(c.end for c in classes))
         return {
             c.id: found.summary
             for c in classes

@@ -12,6 +12,10 @@ CONF_SOURCE = "source_calendar"
 CONF_TARGET = "target_calendar"
 CONF_VENUES = "venues"
 CONF_BUSY = "busy_calendars"
+CONF_MARGIN = "margin_minutes"
+DEFAULT_MARGIN = 30
+
+RECOMMEND_DAYS = 7
 
 SCAN_INTERVAL = timedelta(minutes=5)
 

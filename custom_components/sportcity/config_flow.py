@@ -10,6 +10,9 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -17,7 +20,16 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import SportCityApi, SportCityError
-from .const import CALENDAR_SYNC, CONF_BUSY, CONF_SOURCE, CONF_TARGET, CONF_VENUES, DOMAIN
+from .const import (
+    CALENDAR_SYNC,
+    CONF_BUSY,
+    CONF_MARGIN,
+    CONF_SOURCE,
+    CONF_TARGET,
+    CONF_VENUES,
+    DEFAULT_MARGIN,
+    DOMAIN,
+)
 
 
 class SportCityFlow(ConfigFlow, domain=DOMAIN):
@@ -51,6 +63,11 @@ class SportCityFlow(ConfigFlow, domain=DOMAIN):
         busy = SelectSelector(
             SelectSelectorConfig(options=names, multiple=True, mode=SelectSelectorMode.LIST)
         )
+        margin = NumberSelector(
+            NumberSelectorConfig(
+                min=0, max=120, step=5, unit_of_measurement="min", mode=NumberSelectorMode.BOX
+            )
+        )
         clubs = SelectSelector(
             SelectSelectorConfig(
                 options=[
@@ -71,6 +88,7 @@ class SportCityFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(CONF_TARGET, default=default(CONF_TARGET)): calendar,
                 vol.Required(CONF_VENUES, default=default(CONF_VENUES)): clubs,
                 vol.Optional(CONF_BUSY, default=given.get(CONF_BUSY, names)): busy,
+                vol.Required(CONF_MARGIN, default=given.get(CONF_MARGIN, DEFAULT_MARGIN)): margin,
             }
         )
         return self.async_show_form(step_id=step, data_schema=schema, errors=errors)

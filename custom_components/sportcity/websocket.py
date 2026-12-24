@@ -19,7 +19,7 @@ from .coordinator import SportCityCoordinator
 @callback
 def async_register_commands(hass: HomeAssistant) -> None:
     """Make the commands known."""
-    for command in (ws_venues, ws_classes, ws_watch):
+    for command in (ws_venues, ws_classes, ws_recommend, ws_watch):
         websocket_api.async_register_command(hass, command)
 
 
@@ -89,6 +89,30 @@ async def ws_classes(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) 
             }
             for c in sorted(classes, key=lambda c: c.start)
             if c.in_club
+        ],
+    )
+
+
+@websocket_api.websocket_command({vol.Required("type"): "sportcity/recommend"})
+@websocket_api.async_response
+async def ws_recommend(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Classes in the coming week that fit your calendar."""
+    try:
+        picks = await _coordinator(hass).async_recommend()
+    except (SportCityError, HomeAssistantError) as err:
+        connection.send_error(msg["id"], "failed", str(err))
+        return
+    connection.send_result(
+        msg["id"],
+        [
+            {
+                "name": pick.classes[0].name,
+                "start": pick.start.isoformat(),
+                "venues": [c.venue_name for c in pick.classes],
+                "spots": max(c.spots or 0 for c in pick.classes),
+                "done": pick.done,
+            }
+            for pick in picks
         ],
     )
 

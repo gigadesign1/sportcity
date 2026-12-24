@@ -85,6 +85,9 @@ button:focus-visible{outline:2px solid var(--sc);outline-offset:2px}
 .clash .t,.clash .n,.clash .m,.clash .p{font-size:12px;font-weight:400}
 .clash .x{display:flex;gap:8px}.clash .n{flex:none}.clash .m{min-width:0}
 .clash .bell{height:36px;margin-block:-4px;--mdc-icon-size:18px}
+.day{padding:10px 16px 2px;font-size:13px;font-weight:700;color:var(--sc)}
+.star{--mdc-icon-size:14px;color:var(--sc);margin-left:5px;vertical-align:1px}
+.list.fit .row{border-top:0;padding-block:5px}
 .msg{padding:14px 16px 18px;color:var(--secondary-text-color);font-size:14px;line-height:1.4}
 .warn{padding:6px 16px 12px;font-size:12px;color:var(--secondary-text-color)}
 `;
@@ -172,14 +175,20 @@ class SportCityCard extends HTMLElement {
     this._error = null;
     try {
       this._venues ??= await this._hass.callWS({ type: "sportcity/venues" });
-      this._venue ??= this._venues[0]?.id;
+      if (!this._venue) {
+        const picks = await this._hass.callWS({ type: "sportcity/recommend" });
+        if (ask !== this._ask) return;
+        this._picks = picks;
+        this._draw();
+        return;
+      }
       this._day ??= dayKey(new Date());
       const list = await this._hass.callWS({ type: "sportcity/classes", venue_id: this._venue, day: this._day });
       if (ask !== this._ask) return; // another club or day was chosen in the meantime
       this._list = list;
     } catch {
       if (ask !== this._ask) return;
-      this._list = null;
+      this._list = this._picks = null;
       this._error = "Het rooster van SportCity is nu niet bereikbaar.";
     }
     this._draw();
@@ -192,6 +201,9 @@ class SportCityCard extends HTMLElement {
     const chip = (on, act) => { const b = el("button"); b.setAttribute("aria-pressed", String(on)); b.addEventListener("click", act); return b; };
     if (this._venues) {
       const clubs = el("div", "bar");
+      const fit = chip(!this._venue, () => this._pick({ _venue: null }));
+      fit.textContent = "Voor jou";
+      clubs.append(fit);
       for (const v of this._venues) { const b = chip(v.id === this._venue, () => this._pick({ _venue: v.id })); b.textContent = club(v.name); clubs.append(b); }
       const days = el("div", "bar days");
       for (let i = 0; i <= DAYS_AHEAD; i++) {
@@ -199,9 +211,11 @@ class SportCityCard extends HTMLElement {
         b.append(el("span", "", i ? fmt(d, { weekday: "short" }) : "nu"), el("b", "", fmt(d, { day: "numeric" })));
         days.append(b);
       }
-      out.push(clubs, days);
+      out.push(clubs);
+      if (this._venue) out.push(days);
     }
     if (this._error) return [...out, el("div", "msg", this._error)];
+    if (!this._venue) return [...out, this._forYou(now)];
     if (!this._list) return [...out, el("div", "msg", "Lessen laden…")];
     const list = this._list.filter((c) => new Date(c.start) > now);
     if (!list.length) return [...out, el("div", "msg", "Geen lessen meer op deze dag.")];
@@ -224,6 +238,31 @@ class SportCityCard extends HTMLElement {
       box.append(row);
     }
     return [...out, box];
+  }
+  // Classes of all clubs that fit your calendar, grouped by day.
+  _forYou(now) {
+    if (!this._picks) return el("div", "msg", "Lessen zoeken die in je agenda passen…");
+    const picks = this._picks.filter((c) => new Date(c.start) > now);
+    if (!picks.length) return el("div", "msg", "Geen vrije lessen gevonden die deze week in je agenda passen. Kies een club om alles te zien.");
+    const box = el("div", "list fit");
+    let day = null;
+    for (const c of picks) {
+      if (dayKey(new Date(c.start)) !== day) {
+        day = dayKey(new Date(c.start));
+        box.append(el("div", "day", dayName(c.start, now)));
+      }
+      const row = el("div", "row"), x = el("div", "x"), name = el("div", "n", c.name);
+      if (c.done) {
+        const star = icon("mdi:star");
+        star.className = "star";
+        star.title = `Al ${c.done}× gedaan of geboekt`;
+        name.append(star);
+      }
+      x.append(name, el("div", "m", c.venues.map(club).join(" of ")));
+      row.append(el("div", "t", clock(c.start)), x, el("div", "p", spotsText(c)));
+      box.append(row);
+    }
+    return box;
   }
   async _watch(c, on, bell) {
     bell.disabled = true;
