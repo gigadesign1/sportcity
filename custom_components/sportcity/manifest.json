@@ -1,0 +1,25 @@
+{
+  "domain": "sportcity",
+  "name": "SportCity",
+  "after_dependencies": [
+    "lovelace"
+  ],
+  "codeowners": [
+    "@gigadesign1"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "calendar_sync",
+    "device_automation",
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
+  "documentation": "https://github.com/gigadesign1/sportcity",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/gigadesign1/sportcity/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.1.0"
+}

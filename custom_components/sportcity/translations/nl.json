@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SportCity",
+        "description": "De SportCity-app zet je reserveringen in de eerste agenda. Ze worden verplaatst naar de tweede, met het adres van de club erbij.",
+        "data": {
+          "source_calendar": "Agenda waarin de app schrijft",
+          "target_calendar": "Agenda waar de reserveringen horen",
+          "venues": "Je clubs",
+          "busy_calendars": "Agenda's die meetellen als bezet in de lessenlijst"
+        }
+      },
+      "reconfigure": {
+        "title": "SportCity",
+        "description": "De SportCity-app zet je reserveringen in de eerste agenda. Ze worden verplaatst naar de tweede, met het adres van de club erbij.",
+        "data": {
+          "source_calendar": "Agenda waarin de app schrijft",
+          "target_calendar": "Agenda waar de reserveringen horen",
+          "venues": "Je clubs",
+          "busy_calendars": "Agenda's die meetellen als bezet in de lessenlijst"
+        }
+      }
+    },
+    "error": {
+      "same_calendar": "Kies twee verschillende agenda's.",
+      "no_clubs": "Kies minstens één club."
+    },
+    "abort": {
+      "no_calendar_sync": "Stel eerst de integratie Calendar Sync in.",
+      "cannot_connect": "SportCity is niet bereikbaar. Probeer het later opnieuw.",
+      "single_instance_allowed": "SportCity is al ingesteld.",
+      "reconfigure_successful": "Opgeslagen."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_class": {
+        "name": "Volgende les"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "spot_opened": "Er is een plek vrij in een les die je volgt",
+      "class_canceled": "SportCity heeft een geboekte les geannuleerd",
+      "class_missing": "Een geboekte les staat niet meer in het rooster",
+      "booking_added": "Een nieuwe reservering is in je agenda gezet"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SportCity",
+        "description": "The SportCity app puts your bookings in the first calendar. They are moved to the second one, with the address of the club.",
+        "data": {
+          "source_calendar": "Calendar the app writes to",
+          "target_calendar": "Calendar the bookings belong in",
+          "venues": "Your clubs",
+          "busy_calendars": "Calendars that count as busy in the class list"
+        }
+      },
+      "reconfigure": {
+        "title": "SportCity",
+        "description": "The SportCity app puts your bookings in the first calendar. They are moved to the second one, with the address of the club.",
+        "data": {
+          "source_calendar": "Calendar the app writes to",
+          "target_calendar": "Calendar the bookings belong in",
+          "venues": "Your clubs",
+          "busy_calendars": "Calendars that count as busy in the class list"
+        }
+      }
+    },
+    "error": {
+      "same_calendar": "Choose two different calendars.",
+      "no_clubs": "Choose at least one club."
+    },
+    "abort": {
+      "no_calendar_sync": "Set up the Calendar Sync integration first.",
+      "cannot_connect": "SportCity could not be reached. Try again later.",
+      "single_instance_allowed": "SportCity is already set up.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "next_class": {
+        "name": "Next class"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "spot_opened": "A spot opened in a class you watch",
+      "class_canceled": "SportCity canceled a class you booked",
+      "class_missing": "A class you booked is missing from the schedule",
+      "booking_added": "A new booking was added to your calendar"
+    }
+  }
+}
