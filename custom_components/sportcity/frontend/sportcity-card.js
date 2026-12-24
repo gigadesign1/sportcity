@@ -113,7 +113,7 @@ class SportCityCard extends HTMLElement {
   _state() {
     const all = this._hass?.states || {};
     if (this._c.entity) return all[this._c.entity];
-    return Object.values(all).find((s) => s.entity_id.startsWith("sensor.sportcity_") && s.attributes.bookings);
+    return Object.values(all).find((s) => s.entity_id.startsWith("sensor.") && s.attributes.bookings && s.attributes.venues && s.attributes.watched);
   }
 
   _draw() {

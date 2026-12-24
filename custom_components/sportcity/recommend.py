@@ -77,6 +77,7 @@ def recommend(
         if (
             found.open
             and found.in_club
+            and "introduc" not in _key(found.name)  # a one-time session, not a class
             and found.id not in booked
             and found.start > now + margin
             and fits(found, busy, margin)
